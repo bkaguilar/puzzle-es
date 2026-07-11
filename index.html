@@ -81,6 +81,18 @@
 
   .layout{
     max-width: 1100px;
+    display: grid;
+    grid-template-areas:
+    'left right'
+    'grid grid';
+    gap: 36px;
+
+    @media (min-width: 768px){
+      grid-template-areas:
+      'left grid'
+      'right grid';
+      gap: 18px;
+    }
   }
 
   .word-cols{
@@ -98,6 +110,9 @@
     min-width:150px;
     padding-top: 6px;
   }
+
+  .word-col.left{ grid-area: left; }
+  .word-col.right{ grid-area: right; }
 
   .word-item{
     display:flex;
@@ -123,6 +138,7 @@
   }
 
   .grid-wrap{
+    grid-area: grid;
     margin-top: 28px;
     background:#fff;
     border-radius: 22px;
@@ -212,11 +228,8 @@
   <div class="status" id="status">&nbsp;</div>
 
   <div class="layout">
-    <div class="word-cols">
-          <div class="word-col left" id="colLeft"></div>
-          <div class="word-col right" id="colRight"></div>
-    </div>
-
+    <div class="word-col left" id="colLeft"></div>
+    <div class="word-col right" id="colRight"></div>
     <div class="grid-wrap">
       <div id="grid"></div>
     </div>
@@ -271,7 +284,8 @@ function shuffle(arr){
 const LIVE_CATEGORIES = [
   { slug: "animals", theme: "Animales" },
   { slug: "birds",   theme: "Aves" },
-  { slug: "sports",  theme: "Deportes" }
+  { slug: "sports",  theme: "Deportes" },
+  { slug: "countries",  theme: "Países" }
 ];
 
 let WORDS = [];
@@ -335,7 +349,7 @@ async function fetchThemeWords(){
   // Live source: Random Words API (random-words-api.kushcreates.com)
   loadingEl.textContent = "Buscando palabras en vivo…";
   try{
-    const url = `https://random-words-api.kushcreates.com/api?language=es&category=${candidate.slug}`;
+    const url = `https://random-words-api.kushcreates.com/api?language=es&category=${candidate.slug}&type=lowercase`;
     const response = await fetch(url);
     if(!response.ok) throw new Error("Bad response from live word service");
 
