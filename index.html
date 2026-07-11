@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Sopa de Letras</title>
+<title>Hola Mercedes - Sopa de Letras</title>
 <style>
   :root{
     --cream:#FFFDF6;
@@ -34,6 +34,7 @@
       radial-gradient(circle at 40% 95%, rgba(241,127,181,0.08) 0, transparent 50px),
       var(--cream);
     font-family: 'Trebuchet MS', 'Segoe UI Rounded', 'Comic Sans MS', system-ui, sans-serif;
+    font-size: 19px;
     color: var(--ink);
     padding: 32px 16px 60px;
     display:flex;
@@ -42,47 +43,52 @@
   }
 
   h1{
-    font-size: 4rem;
+    font-size: clamp(1.9rem, 5vw, 3.6rem);
     margin: 0 0 6px;
-    letter-spacing: 2px;
+    letter-spacing: 1px;
     text-align:center;
     font-weight:900;
+    line-height: 1.15;
+    max-width: 900px;
     -webkit-text-stroke: 1.5px rgba(0,0,0,0.12);
   }
   h1 span{ display:inline-block; transform: rotate(var(--r,0deg)); color: var(--c, inherit); }
 
   .loading-note{
-    font-size: .95rem;
+    font-size: 1.1rem;
     color:#9a9a9a;
-    min-height: 20px;
+    min-height: 24px;
     margin-bottom: 4px;
   }
 
   .subtitle{
-    max-width: 560px;
+    max-width: 640px;
     text-align:center;
-    font-size:1.05rem;
-    line-height:1.5;
+    font-size:1.3rem;
+    line-height:1.6;
     margin-bottom: 26px;
     color:#5a5a5a;
   }
 
   .status{
-    min-height: 26px;
+    min-height: 32px;
     font-weight:700;
-    font-size:1.05rem;
+    font-size:1.35rem;
     margin-bottom: 14px;
     color: var(--green);
     text-align:center;
   }
 
   .layout{
-    display:flex;
-    gap:36px;
-    align-items:flex-start;
-    flex-wrap:wrap;
-    justify-content:center;
     max-width: 1100px;
+  }
+
+  .word-cols{
+    display:flex;
+    gap: 36px;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    width: 100%;
   }
 
   .word-col{
@@ -96,16 +102,16 @@
   .word-item{
     display:flex;
     align-items:center;
-    gap:12px;
-    font-size:1.25rem;
+    gap:14px;
+    font-size:1.65rem;
     font-weight:700;
     transition: opacity .3s ease;
   }
   .word-col.right .word-item{ flex-direction:row-reverse; }
 
   .splat{
-    width:38px;
-    height:38px;
+    width:48px;
+    height:48px;
     flex:0 0 auto;
     position:relative;
   }
@@ -117,6 +123,7 @@
   }
 
   .grid-wrap{
+    margin-top: 28px;
     background:#fff;
     border-radius: 22px;
     padding: 14px;
@@ -139,7 +146,7 @@
     align-items:center;
     justify-content:center;
     font-weight:700;
-    font-size: 1.15rem;
+    font-size: 1.5rem;
     border: 1px solid #ece5d3;
     background:#fffdf9;
     cursor:pointer;
@@ -169,7 +176,7 @@
 
   .footer-note{
     margin-top: 28px;
-    font-size: .95rem;
+    font-size: 1.15rem;
     color:#9a9a9a;
     text-align:center;
   }
@@ -180,8 +187,8 @@
     background: var(--blue);
     color:#fff;
     font-weight:700;
-    font-size:1rem;
-    padding:10px 22px;
+    font-size:1.3rem;
+    padding:14px 30px;
     border-radius: 999px;
     cursor:pointer;
     box-shadow: 0 4px 0 #3a7dc4;
@@ -190,29 +197,28 @@
   .reset-btn:active{ transform: translateY(3px); box-shadow: 0 1px 0 #3a7dc4; }
 
   @media (max-width: 640px){
-    h1{ font-size: 2.6rem; }
-    .cell{ font-size: .85rem; }
+    .cell{ font-size: 1.1rem; }
     .layout{ gap: 18px; }
-    .word-item{ font-size: 1rem; }
-    .splat{ width:28px; height:28px; }
+    .word-item{ font-size: 1.3rem; }
+    .splat{ width:36px; height:36px; }
   }
 </style>
 </head>
 <body>
 
-  <h1 id="title">Sopa de Letras</h1>
+  <h1 id="title">Hola Mercedes</h1>
   <p class="subtitle" id="subtitle">Encuentra cada palabra escondida en la sopa de letras. Haz clic y arrastra (o desliza con el dedo) sobre las letras — en horizontal, vertical o diagonal, hacia adelante o hacia atrás.</p>
   <div class="loading-note" id="loadingNote">&nbsp;</div>
   <div class="status" id="status">&nbsp;</div>
 
   <div class="layout">
-    <div class="word-col left" id="colLeft"></div>
-
+   <div class="word-cols">
+      <div class="word-col left" id="colLeft"></div>
+      <div class="word-col right" id="colRight"></div>
+  </div>
     <div class="grid-wrap">
       <div id="grid"></div>
     </div>
-
-    <div class="word-col right" id="colRight"></div>
   </div>
 
   <button class="reset-btn" id="resetBtn">Nueva sopa</button>
@@ -382,7 +388,7 @@ function buildPuzzle(){
 
 function renderGrid(){
   const gridEl = document.getElementById('grid');
-  gridEl.style.gridTemplateColumns = `repeat(${GRID_SIZE}, minmax(28px, 42px))`;
+  gridEl.style.gridTemplateColumns = `repeat(${GRID_SIZE}, minmax(36px, 56px))`;
   gridEl.innerHTML = "";
   for(let r=0;r<GRID_SIZE;r++){
     for(let c=0;c<GRID_SIZE;c++){
@@ -592,7 +598,7 @@ async function init(){
     side: i % 2 === 0 ? "left" : "right"
   }));
 
-  titleize(theme);
+  titleize(`Hola Mercedes: ${theme}`);
   document.getElementById('subtitle').textContent =
     `Tema: ${theme}. Encuentra cada palabra escondida en la sopa de letras — en horizontal, vertical o diagonal, hacia adelante o hacia atrás.`;
   document.getElementById('footerNote').textContent = `${WORDS.length} palabras. ¡Todas las direcciones cuentan!`;
