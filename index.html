@@ -22,9 +22,14 @@
 
   *{box-sizing:border-box;}
 
+  html{ overflow-x:hidden; }
+
   body{
     margin:0;
     min-height:100vh;
+    width:100%;
+    max-width:100vw;
+    overflow-x:hidden;
     background:
       radial-gradient(circle at 8% 12%, rgba(232,72,63,0.08) 0, transparent 45px),
       radial-gradient(circle at 22% 78%, rgba(76,155,232,0.09) 0, transparent 55px),
@@ -40,6 +45,11 @@
     display:flex;
     flex-direction:column;
     align-items:center;
+    box-sizing:border-box;
+  }
+
+  @media (max-width: 420px){
+    body{ padding: 18px 8px 40px; font-size: 16px; }
   }
 
   h1{
@@ -80,14 +90,18 @@
   }
 
   .layout{
+    width: 100%;
     max-width: 1100px;
     display: grid;
+    grid-template-columns: 1fr 1fr;
     grid-template-areas:
     'left right'
     'grid grid';
-    gap: 36px;
+    gap: 20px;
+    box-sizing:border-box;
 
     @media (min-width: 768px){
+      grid-template-columns: auto 1fr;
       grid-template-areas:
       'left grid'
       'right grid';
@@ -107,7 +121,7 @@
     display:flex;
     flex-direction:column;
     gap:16px;
-    min-width:150px;
+    min-width:0;
     padding-top: 6px;
   }
 
@@ -121,8 +135,15 @@
     font-size:1.65rem;
     font-weight:700;
     transition: opacity .3s ease;
+    min-width:0;
   }
   .word-col.right .word-item{ flex-direction:row-reverse; }
+
+  .word-text{
+    overflow-wrap:anywhere;
+    word-break:break-word;
+    min-width:0;
+  }
 
   .splat{
     width:48px;
@@ -145,11 +166,16 @@
     padding: 14px;
     box-shadow: 0 10px 30px rgba(0,0,0,0.08);
     border: 3px solid #f1ece0;
+    width: 100%;
+    max-width: 620px;
+    box-sizing: border-box;
   }
 
   #grid{
     display:grid;
+    grid-template-columns: repeat(var(--grid-size, 12), 1fr);
     gap: 0;
+    width: 100%;
     user-select:none;
     -webkit-user-select:none;
     touch-action: none;
@@ -162,12 +188,13 @@
     align-items:center;
     justify-content:center;
     font-weight:700;
-    font-size: 1.5rem;
+    font-size: clamp(0.65rem, 3.6vw, 1.5rem);
     border: 1px solid #ece5d3;
     background:#fffdf9;
     cursor:pointer;
     position:relative;
     aspect-ratio: 1 / 1;
+    min-width: 0;
   }
 
   .cell.selecting{
@@ -213,10 +240,19 @@
   .reset-btn:active{ transform: translateY(3px); box-shadow: 0 1px 0 #3a7dc4; }
 
   @media (max-width: 640px){
-    .cell{ font-size: 1.1rem; }
-    .layout{ gap: 18px; }
-    .word-item{ font-size: 1.3rem; }
-    .splat{ width:36px; height:36px; }
+    .layout{ gap: 14px; }
+    .word-item{ font-size: 1.25rem; gap: 10px; }
+    .splat{ width:34px; height:34px; }
+    .grid-wrap{ padding: 8px; margin-top: 18px; }
+  }
+
+  @media (max-width: 420px){
+    .word-item{ font-size: 1.02rem; gap: 8px; }
+    .splat{ width:26px; height:26px; }
+    .grid-wrap{ padding: 5px; border-radius: 16px; }
+    .status{ font-size: 1.05rem; }
+    .subtitle{ font-size: 1.05rem; }
+    .reset-btn{ font-size: 1.1rem; padding: 12px 24px; }
   }
 </style>
 </head>
@@ -246,27 +282,14 @@ const PALETTE = [
   "#9B6FE0", "#F17FB5", "#9C7150", "#3A3A3A", "#4FB6A6"
 ];
 
-// Banco local en español. Se combina con las categorías en vivo (ver
-// LIVE_CATEGORIES) para dar variedad, y sirve de respaldo si la
-// llamada al servicio en vivo falla por cualquier motivo (sin
-// conexión, límite de peticiones, etc.).
+// Local fallback bank in Spanish. It is combined with live categories (see
+// LIVE_CATEGORIES) to add variety, and serves as a backup if the
+// live service call fails for any reason (offline, request limit, etc.).
 const FALLBACK_THEMES = [
   { theme: "Animales",     words: ["TIGRE","CEBRA","NUTRIA","AGUILA","BALLENA","CONEJO","PANDA","CAMELLO","GECKO","ALCE"] },
   { theme: "Oceano",       words: ["CORAL","TIBURON","OLAS","ANCLA","TORTUGA","OSTRA","BUZO","ISLA","CALAMAR","ARRECIFE"] },
-  { theme: "Espacio",      words: ["COMETA","ORBITA","PLANETA","COHETE","GALAXIA","METEORO","VENUS","LUNAR","ESTRELLA","NEBULOSA"] },
-  { theme: "Cocina",       words: ["BATIDOR","CUCHARA","HORNO","PLATO","TETERA","TOSTADORA","DELANTAL","SARTEN","DESPENSA","OLLA"] },
-  { theme: "Frutas",       words: ["MANZANA","PLATANO","NARANJA","UVA","PERA","FRESA","MELON","SANDIA","LIMON","PINA"] },
-  { theme: "Deportes",     words: ["FUTBOL","TENIS","NATACION","CICLISMO","BOXEO","GOLF","RUGBY","ATLETISMO","VOLEIBOL","BEISBOL"] },
-  { theme: "Musica",       words: ["GUITARRA","PIANO","VIOLIN","TAMBOR","FLAUTA","TROMPETA","CANCION","RITMO","CORO","BATERIA"] },
-  { theme: "Clima",        words: ["LLUVIA","VIENTO","NIEVE","SOL","NUBE","TORMENTA","NIEBLA","GRANIZO","ARCOIRIS","HELADA"] },
-  { theme: "Escuela",      words: ["LAPIZ","LIBRO","PIZARRA","MOCHILA","REGLA","GOMA","CUADERNO","TIJERAS","PROFESOR","RECREO"] },
-  { theme: "Profesiones",  words: ["MEDICO","MAESTRO","BOMBERO","PILOTO","ABOGADO","PINTOR","COCINERO","ENFERMERA","POLICIA","GRANJERO"] },
-  { theme: "Ropa",         words: ["CAMISA","PANTALON","ZAPATO","SOMBRERO","BUFANDA","GUANTE","CHAQUETA","VESTIDO","CALCETIN","CINTURON"] },
-  { theme: "Transporte",   words: ["COCHE","AVION","BARCO","TREN","BICICLETA","AUTOBUS","CAMION","MOTO","METRO","TAXI"] },
-  { theme: "Naturaleza",   words: ["ARBOL","MONTAÑA","RIO","BOSQUE","DESIERTO","VALLE","CASCADA","VOLCAN","PRADERA","LAGO"] },
-  { theme: "Familia",      words: ["MADRE","PADRE","HERMANO","HERMANA","ABUELO","ABUELA","PRIMO","PRIMA","SOBRINO","NIETO"] },
-  { theme: "Herramientas", words: ["MARTILLO","TENAZA","TALADRO","SIERRA","LLAVE","TORNILLO","CLAVO","ALICATE","NIVEL","CINTA"] },
-  { theme: "Postres",      words: ["HELADO","GALLETA","FLAN","TARTA","DONA","BROWNIE","MERENGUE","CARAMELO","BIZCOCHO","NATILLA"] }
+  { theme: "Colores",      words: ["ROJO","AZUL","VERDE","MORADO","NARANJA","GRIS","DORADO","ROSA","BLANCO","NEGRO"] },
+  { theme: "Comida",       words: ["PAELLA","TORTILLA","QUESO","JAMON","GAZPACHO","CHURRO","AJO","PAN","MIEL","OLIVA"] },
 ];
 
 function shuffle(arr){
@@ -278,14 +301,20 @@ function shuffle(arr){
   return a;
 }
 
-// Categories confirmed to work in Spanish on the free, keyless
-// Random Words API (random-words-api.kushcreates.com). No account,
-// no key, callable straight from the browser.
+// Live categories via the Datamuse API (https://www.datamuse.com/api/).
+// Each theme has several Spanish seed words for "ml"
+// (means-like). In each game a different random seed is chosen
+// within the theme, and combined with sp=* (wildcard) and v=es, just like
+// in /words?ml=pato&sp=*&v=es
 const LIVE_CATEGORIES = [
-  { slug: "animals", theme: "Animales" },
-  { slug: "birds",   theme: "Aves" },
-  { slug: "sports",  theme: "Deportes" },
-  { slug: "countries",  theme: "Países" }
+  { theme: "Animales",    seeds: ["perro","gato","pato","tigre","leon","aguila","tortuga","serpiente","conejo","delfin"] },
+  { theme: "Comida",      seeds: ["pan","queso","fruta","carne","pescado","sopa","verdura","arroz","pastel","tortilla"] },
+  { theme: "Deportes",    seeds: ["futbol","pelota","balon","cancha","estadio","raqueta","medalla","corredor","arbitro","portero"] },
+  { theme: "Colores",     seeds: ["rojo","azul","verde","amarillo","morado","naranja","rosa","gris","dorado","turquesa"] },
+  { theme: "Profesiones", seeds: ["medico","maestro","ingeniero","abogado","cocinero","piloto","musico","pintor","electricista","bombero"] },
+  { theme: "Ropa",        seeds: ["camisa","pantalon","vestido","zapato","abrigo","sombrero","bufanda","chaqueta","falda","guante"] },
+  { theme: "Música",      seeds: ["guitarra","piano","cancion","musico","orquesta","concierto","cantante","tambor","acorde","escenario"] },
+  { theme: "Naturaleza",  seeds: ["montaña","rio","bosque","desierto","volcan","cascada","lago","selva","playa","valle"] }
 ];
 
 let WORDS = [];
@@ -315,53 +344,57 @@ function cleanWord(raw){
   return upper.replace(/[^A-ZÑ]/g, "");
 }
 
-// Elige un tema al azar (sin repetir en la sesión) de entre las
-// categorías en vivo (vía la Random Words API, un servicio público
-// gratuito sin clave) y el banco local. Si la llamada en vivo falla,
-// se usa un tema local en su lugar.
+// Query Datamuse for a single Spanish seed. Returns the
+// list of usable words (or null if there are not enough),
+// to allow retrying with another seed from fetchThemeWords.
+async function queryDatamuse(seed){
+  const url = `https://api.datamuse.com/words?ml=${encodeURIComponent(seed)}&sp=*&v=es&max=100`;
+  const response = await fetch(url, { cache: "no-store" });
+  if(!response.ok) return null;
+
+  const data = await response.json();
+  let words = (data || [])
+    .map(o => cleanWord(o.word))
+    .filter(w => w.length >= 4 && w.length <= GRID_SIZE && !w.includes(" ") && w !== cleanWord(seed));
+  words = [...new Set(words)];
+
+  if(words.length < 6) return null;
+  return words;
+}
+
+// Pick a random live theme (without repeating in the session) and query
+// the Datamuse API. Coverage of "ml" (means-like) is irregular
+// in Spanish: some seed words (especially abstract concepts)
+// do not return results, so several seeds are tried
+// from the same theme, in random order, before giving up. Only if
+// none work is a local backup theme used —
+// each "New soup" always tries fresh requests first.
 async function fetchThemeWords(){
   const loadingEl = document.getElementById('loadingNote');
 
-  const localPool = FALLBACK_THEMES
-    .filter(t => !usedThemes.includes(t.theme))
-    .map(t => ({ type: "local", theme: t.theme, words: t.words }));
-  const livePool = LIVE_CATEGORIES
-    .filter(c => !usedThemes.includes(c.theme))
-    .map(c => ({ type: "live", theme: c.theme, slug: c.slug }));
-
-  let pool = [...localPool, ...livePool];
-  if(pool.length === 0){
+  let livePool = LIVE_CATEGORIES.filter(c => !usedThemes.includes(c.theme));
+  if(livePool.length === 0){
     usedThemes = [];
-    pool = [
-      ...FALLBACK_THEMES.map(t => ({ type: "local", theme: t.theme, words: t.words })),
-      ...LIVE_CATEGORIES.map(c => ({ type: "live", theme: c.theme, slug: c.slug }))
-    ];
+    livePool = LIVE_CATEGORIES;
   }
 
-  const candidate = pool[Math.floor(Math.random() * pool.length)];
+  const candidate = livePool[Math.floor(Math.random() * livePool.length)];
+  const seedsToTry = shuffle(candidate.seeds).slice(0, 4);
 
-  if(candidate.type === "local"){
-    loadingEl.textContent = "";
-    usedThemes.push(candidate.theme);
-    return { theme: candidate.theme, words: shuffle(candidate.words).slice(0, 10) };
-  }
-
-  // Live source: Random Words API (random-words-api.kushcreates.com)
   loadingEl.textContent = "Buscando palabras en vivo…";
   try{
-    const url = `https://random-words-api.kushcreates.com/api?language=es&category=${candidate.slug}&type=lowercase`;
-    const response = await fetch(url);
-    if(!response.ok) throw new Error("Bad response from live word service");
+    let words = null;
+    for(const seed of seedsToTry){
+      // Eg: /words?ml=pato&sp=*&v=es
+      words = await queryDatamuse(seed);
+      if(words) break;
+    }
 
-    const data = await response.json();
-    let words = (data || [])
-      .map(o => cleanWord(o.word))
-      .filter(w => w.length >= 3 && w.length <= GRID_SIZE);
-    words = [...new Set(words)];
+    if(!words) throw new Error("No seed for this theme returned enough words");
 
-    if(words.length < 6) throw new Error("Not enough usable words from live service");
-
-    words = shuffle(words).slice(0, 10);
+    // The results already arrive ordered by relevance; we keep
+    // the top-scoring ones and shuffle only to vary the order.
+    words = shuffle(words.slice(0, 30)).slice(0, 10);
     usedThemes.push(candidate.theme);
     loadingEl.textContent = "";
     return { theme: candidate.theme, words };
@@ -428,7 +461,7 @@ function buildPuzzle(){
     if(cells){
       placements[w.text] = { cells, color: w.color };
     } else {
-      // extremely unlikely with this word set/grid size; retry whole build
+      // extremely unlikely with this word set/grid size; rebuild the whole puzzle
       buildPuzzle();
       return;
     }
@@ -438,7 +471,7 @@ function buildPuzzle(){
 
 function renderGrid(){
   const gridEl = document.getElementById('grid');
-  gridEl.style.gridTemplateColumns = `repeat(${GRID_SIZE}, minmax(36px, 56px))`;
+  gridEl.style.setProperty('--grid-size', GRID_SIZE);
   gridEl.innerHTML = "";
   for(let r=0;r<GRID_SIZE;r++){
     for(let c=0;c<GRID_SIZE;c++){
@@ -483,7 +516,7 @@ function renderWordLists(){
 
 // ---- Selection logic ----
 let isSelecting = false;
-let selStart = null; // {r,c}
+let selStart = null; // cell coordinates {r,c}
 let selCells = [];
 
 function cellEl(r,c){
@@ -500,7 +533,7 @@ function lineCells(r0,c0,r1,c1){
   if(steps === 0) return [[r0,c0]];
   const stepR = dr === 0 ? 0 : dr / Math.abs(dr);
   const stepC = dc === 0 ? 0 : dc / Math.abs(dc);
-  // only allow straight lines: horizontal, vertical, diagonal
+  // only allows straight lines: horizontal, vertical or diagonal
   if(Math.abs(dr) !== 0 && Math.abs(dc) !== 0 && Math.abs(dr) !== Math.abs(dc)) return null;
   const cells = [];
   for(let i=0;i<=steps;i++){
