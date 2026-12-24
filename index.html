@@ -311,8 +311,10 @@ let foundWords = new Set();
 function cleanWord(value){
   return String(value)
     .toLocaleUpperCase('es')
+    .replace(/Ñ/g, '~')
     .normalize('NFD')
-    .replace(/[\\u0300-\\u0301\\u0308]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/~/g, 'Ñ')
     .replace(/[^A-ZÑ]/g, '');
 }
 
