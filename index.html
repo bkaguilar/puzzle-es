@@ -309,13 +309,10 @@ let foundWords = new Set();
 
 // Remove accents for the grid, but preserve Ñ as a distinct Spanish letter.
 function cleanWord(value){
+  // Keep Spanish diacritics as real grid letters.
   return String(value)
     .toLocaleUpperCase('es')
-    .replace(/Ñ/g, '~')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/~/g, 'Ñ')
-    .replace(/[^A-ZÑ]/g, '');
+    .replace(/[^A-ZÁÉÍÓÚÜÑ]/g, '');
 }
 
 function titleize(value){
@@ -344,7 +341,7 @@ async function fetchThemeWords(){
           .map(label => ({ label, text: cleanWord(label) }))
           .filter(word => word.text.length >= 4 &&
                           word.text.length <= GRID_SIZE &&
-                          /^[A-ZÑ]+$/.test(word.text))
+                          /^[A-ZÁÉÍÓÚÜÑ]+$/.test(word.text))
       }))
       .filter(category => category.validWords.length >= 6);
 
@@ -422,7 +419,7 @@ function tryPlace(word){
 }
 
 function fillRandomLetters(){
-  const alphabet = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZ";
+  const alphabet = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZÁÉÍÓÚÜ";
   for(let r=0;r<GRID_SIZE;r++){
     for(let c=0;c<GRID_SIZE;c++){
       if(grid[r][c] === null){
