@@ -293,6 +293,32 @@ function shuffle(arr){
   return a;
 }
 
+// Shared game state and helpers. Keep these declarations above the async loader.
+const GRID_SIZE = 12;
+const DIRECTIONS = [
+  [-1, -1], [-1, 0], [-1, 1],
+  [0, -1],             [0, 1],
+  [1, -1],  [1, 0],   [1, 1]
+];
+let usedThemes = [];
+let WORDS = [];
+let grid = [];
+let placements = {};
+let foundWords = new Set();
+
+// Remove accents for the grid, but preserve Ñ as a distinct Spanish letter.
+function cleanWord(value){
+  return String(value)
+    .toLocaleUpperCase('es')
+    .normalize('NFD')
+    .replace(/[\\u0300-\\u0301\\u0308]/g, '')
+    .replace(/[^A-ZÑ]/g, '');
+}
+
+function titleize(value){
+  document.getElementById('title').textContent = value;
+}
+
 // Local, curated vocabulary. No third-party word API is used.
 let WORD_BANK = null;
 
