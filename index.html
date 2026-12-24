@@ -282,15 +282,7 @@ const PALETTE = [
   "#9B6FE0", "#F17FB5", "#9C7150", "#3A3A3A", "#4FB6A6"
 ];
 
-// Local fallback bank in Spanish. It is combined with live categories (see
-// LIVE_CATEGORIES) to add variety, and serves as a backup if the
-// live service call fails for any reason (offline, request limit, etc.).
-const FALLBACK_THEMES = [
-  { theme: "Animales",     words: ["TIGRE","CEBRA","NUTRIA","AGUILA","BALLENA","CONEJO","PANDA","CAMELLO","GECKO","ALCE"] },
-  { theme: "Oceano",       words: ["CORAL","TIBURON","OLAS","ANCLA","TORTUGA","OSTRA","BUZO","ISLA","CALAMAR","ARRECIFE"] },
-  { theme: "Colores",      words: ["ROJO","AZUL","VERDE","MORADO","NARANJA","GRIS","DORADO","ROSA","BLANCO","NEGRO"] },
-  { theme: "Comida",       words: ["PAELLA","TORTILLA","QUESO","JAMON","GAZPACHO","CHURRO","AJO","PAN","MIEL","OLIVA"] },
-];
+// Vocabulary is loaded from the curated local file words-es.json.
 
 function shuffle(arr){
   const a = [...arr];
@@ -301,110 +293,54 @@ function shuffle(arr){
   return a;
 }
 
-// Live categories via the Datamuse API (https://www.datamuse.com/api/).
-// Each theme has several Spanish seed words for "ml"
-// (means-like). In each game a different random seed is chosen
-// within the theme, and combined with sp=* (wildcard) and v=es, just like
-// in /words?ml=pato&sp=*&v=es
-const LIVE_CATEGORIES = [
-  { theme: "Animales",    seeds: ["perro","gato","pato","tigre","leon","aguila","tortuga","serpiente","conejo","delfin"] },
-  { theme: "Comida",      seeds: ["pan","queso","fruta","carne","pescado","sopa","verdura","arroz","pastel","tortilla"] },
-  { theme: "Deportes",    seeds: ["futbol","pelota","balon","cancha","estadio","raqueta","medalla","corredor","arbitro","portero"] },
-  { theme: "Colores",     seeds: ["rojo","azul","verde","amarillo","morado","naranja","rosa","gris","dorado","turquesa"] },
-  { theme: "Profesiones", seeds: ["medico","maestro","ingeniero","abogado","cocinero","piloto","musico","pintor","electricista","bombero"] },
-  { theme: "Ropa",        seeds: ["camisa","pantalon","vestido","zapato","abrigo","sombrero","bufanda","chaqueta","falda","guante"] },
-  { theme: "Música",      seeds: ["guitarra","piano","cancion","musico","orquesta","concierto","cantante","tambor","acorde","escenario"] },
-  { theme: "Naturaleza",  seeds: ["montaña","rio","bosque","desierto","volcan","cascada","lago","selva","playa","valle"] }
-];
+// Local, curated vocabulary. No third-party word API is used.
+let WORD_BANK = null;
 
-let WORDS = [];
-let usedThemes = [];
-const GRID_SIZE = 12;
-const DIRECTIONS = [
-  [0,1],[0,-1],[1,0],[-1,0],
-  [1,1],[1,-1],[-1,1],[-1,-1]
-];
-
-let grid = [];
-let placements = {}; // word -> {cells:[[r,c],...], color}
-let foundWords = new Set();
-
-function titleize(themeText){
-  const t = document.getElementById('title');
-  t.innerHTML = themeText.split("").map((ch,i)=>{
-    const color = PALETTE[i % PALETTE.length];
-    const rot = (i % 2 === 0 ? -1 : 1) * (3 + (i % 3) * 2);
-    return `<span style="--c:${color}; --r:${rot}deg;">${ch === " " ? "&nbsp;" : ch}</span>`;
-  }).join("");
-}
-
-function cleanWord(raw){
-  const accentMap = { "Á":"A","É":"E","Í":"I","Ó":"O","Ú":"U","Ü":"U" };
-  const upper = String(raw).toUpperCase().replace(/[ÁÉÍÓÚÜ]/g, ch => accentMap[ch]);
-  return upper.replace(/[^A-ZÑ]/g, "");
-}
-
-// Query Datamuse for a single Spanish seed. Returns the
-// list of usable words (or null if there are not enough),
-// to allow retrying with another seed from fetchThemeWords.
-async function queryDatamuse(seed){
-  const url = `https://api.datamuse.com/words?ml=${encodeURIComponent(seed)}&sp=*&v=es&max=100`;
-  const response = await fetch(url, { cache: "no-store" });
-  if(!response.ok) return null;
-
-  const data = await response.json();
-  let words = (data || [])
-    .map(o => cleanWord(o.word))
-    .filter(w => w.length >= 4 && w.length <= GRID_SIZE && !w.includes(" ") && w !== cleanWord(seed));
-  words = [...new Set(words)];
-
-  if(words.length < 6) return null;
-  return words;
-}
-
-// Pick a random live theme (without repeating in the session) and query
-// the Datamuse API. Coverage of "ml" (means-like) is irregular
-// in Spanish: some seed words (especially abstract concepts)
-// do not return results, so several seeds are tried
-// from the same theme, in random order, before giving up. Only if
-// none work is a local backup theme used —
-// each "New soup" always tries fresh requests first.
 async function fetchThemeWords(){
   const loadingEl = document.getElementById('loadingNote');
+  loadingEl.textContent = "Preparando palabras…";
 
-  let livePool = LIVE_CATEGORIES.filter(c => !usedThemes.includes(c.theme));
-  if(livePool.length === 0){
-    usedThemes = [];
-    livePool = LIVE_CATEGORIES;
-  }
-
-  const candidate = livePool[Math.floor(Math.random() * livePool.length)];
-  const seedsToTry = shuffle(candidate.seeds).slice(0, 4);
-
-  loadingEl.textContent = "Buscando palabras en vivo…";
   try{
-    let words = null;
-    for(const seed of seedsToTry){
-      // Eg: /words?ml=pato&sp=*&v=es
-      words = await queryDatamuse(seed);
-      if(words) break;
+    if(!WORD_BANK){
+      const response = await fetch("./words-es.json", { cache: "no-cache" });
+      if(!response.ok) throw new Error("No se pudo cargar words-es.json");
+      WORD_BANK = await response.json();
     }
 
-    if(!words) throw new Error("No seed for this theme returned enough words");
+    const categories = WORD_BANK.themes.filter(category =>
+      Array.isArray(category.words) && category.words.length >= 10
+    );
+    let available = categories.filter(category => !usedThemes.includes(category.theme));
+    if(available.length === 0){
+      usedThemes = [];
+      available = categories;
+    }
 
-    // The results already arrive ordered by relevance; we keep
-    // the top-scoring ones and shuffle only to vary the order.
-    words = shuffle(words.slice(0, 30)).slice(0, 10);
-    usedThemes.push(candidate.theme);
+    const category = available[Math.floor(Math.random() * available.length)];
+    usedThemes.push(category.theme);
+
+    const words = shuffle(category.words)
+      .map(label => ({ label, text: cleanWord(label) }))
+      .filter(word => word.text.length >= 4 &&
+                      word.text.length <= GRID_SIZE &&
+                      /^[A-ZÑ]+$/.test(word.text))
+      .slice(0, 10);
+
+    if(words.length < 6) throw new Error("La categoría no contiene suficientes palabras válidas");
+
     loadingEl.textContent = "";
-    return { theme: candidate.theme, words };
-
-  } catch(err){
-    loadingEl.textContent = "No se pudo conectar con el servicio en vivo — usando un tema local.";
-    const backupOptions = FALLBACK_THEMES.filter(t => !usedThemes.includes(t.theme));
-    const pick = (backupOptions.length ? backupOptions : FALLBACK_THEMES)[Math.floor(Math.random() * (backupOptions.length ? backupOptions.length : FALLBACK_THEMES.length))];
-    usedThemes.push(pick.theme);
-    return { theme: pick.theme, words: shuffle(pick.words).slice(0, 10) };
+    return { theme: category.theme, words };
+  } catch(error){
+    console.error("Error cargando el banco de palabras:", error);
+    loadingEl.textContent = "No se pudo cargar el vocabulario local.";
+    const emergency = [
+      { theme: "Animales", words: ["PERRO","GATO","CABALLO","CONEJO","TIGRE","CEBRA","JIRAFA","PANDA","DELFIN","BALLENA"] },
+      { theme: "Frutas", words: ["MANZANA","PERA","PLATANO","NARANJA","CEREZA","CIRUELA","MELON","SANDIA","MANGO","LIMON"] },
+      { theme: "La casa", words: ["COCINA","COMEDOR","SALON","VENTANA","PUERTA","ARMARIO","ESPEJO","CORTINA","ALFOMBRA","LAMPARA"] },
+      { theme: "Naturaleza", words: ["MONTAÑA","BOSQUE","PLAYA","ISLA","RIO","LAGO","CASCADA","LLUVIA","VIENTO","ESTRELLA"] }
+    ];
+    const fallback = emergency[Math.floor(Math.random() * emergency.length)];
+    return { theme: fallback.theme, words: fallback.words.map(label => ({ label, text: cleanWord(label) })) };
   }
 }
 
@@ -507,7 +443,7 @@ function renderWordLists(){
     splat.innerHTML = splatSVG(w.color, w.text);
     const label = document.createElement('span');
     label.className = 'word-text';
-    label.textContent = w.text.charAt(0) + w.text.slice(1).toLowerCase();
+    label.textContent = w.label;
     item.appendChild(splat);
     item.appendChild(label);
     (w.side === 'left' ? left : right).appendChild(item);
@@ -594,7 +530,7 @@ function markFound(w){
   if(item) item.classList.add('found');
 
   const statusEl = document.getElementById('status');
-  statusEl.textContent = `¡Bien hecho! Encontraste ${w.text.charAt(0)+w.text.slice(1).toLowerCase()}.`;
+  statusEl.textContent = `¡Bien hecho! Encontraste ${w.label}.`;
 
   if(foundWords.size === WORDS.length){
     statusEl.textContent = "🎉 ¡Encontraste todas las palabras! ¡Excelente trabajo!";
@@ -675,8 +611,9 @@ async function init(){
 
   const { theme, words } = await fetchThemeWords();
 
-  WORDS = words.map((text, i) => ({
-    text,
+  WORDS = words.map((word, i) => ({
+    text: word.text,
+    label: word.label,
     color: PALETTE[i % PALETTE.length],
     side: i % 2 === 0 ? "left" : "right"
   }));
