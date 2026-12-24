@@ -301,6 +301,7 @@ const DIRECTIONS = [
   [1, -1],  [1, 0],   [1, 1]
 ];
 let usedThemes = [];
+let usedWordsByTheme = Object.create(null);
 let WORDS = [];
 let grid = [];
 let placements = {};
@@ -333,9 +334,20 @@ async function fetchThemeWords(){
       WORD_BANK = await response.json();
     }
 
-    const categories = WORD_BANK.themes.filter(category =>
-      Array.isArray(category.words) && category.words.length >= 10
-    );
+    // Discard categories that cannot supply at least six grid-compatible words.
+    const categories = WORD_BANK.themes
+      .map(category => ({
+        ...category,
+        validWords: (Array.isArray(category.words) ? category.words : [])
+          .map(label => ({ label, text: cleanWord(label) }))
+          .filter(word => word.text.length >= 4 &&
+                          word.text.length <= GRID_SIZE &&
+                          /^[A-ZÑ]+$/.test(word.text))
+      }))
+      .filter(category => category.validWords.length >= 6);
+
+    if(categories.length === 0) throw new Error("El banco no contiene categorías con suficientes palabras válidas");
+
     let available = categories.filter(category => !usedThemes.includes(category.theme));
     if(available.length === 0){
       usedThemes = [];
@@ -345,14 +357,20 @@ async function fetchThemeWords(){
     const category = available[Math.floor(Math.random() * available.length)];
     usedThemes.push(category.theme);
 
-    const words = shuffle(category.words)
-      .map(label => ({ label, text: cleanWord(label) }))
-      .filter(word => word.text.length >= 4 &&
-                      word.text.length <= GRID_SIZE &&
-                      /^[A-ZÑ]+$/.test(word.text))
-      .slice(0, 10);
+    const used = new Set(usedWordsByTheme[category.theme] || []);
+    let freshWords = category.validWords.filter(word => !used.has(word.text));
 
-    if(words.length < 6) throw new Error("La categoría no contiene suficientes palabras válidas");
+    // Reset this theme's word cycle only when fewer than six unused words remain.
+    if(freshWords.length < 6){
+      usedWordsByTheme[category.theme] = [];
+      freshWords = category.validWords;
+    }
+
+    const words = shuffle(freshWords).slice(0, 10);
+    usedWordsByTheme[category.theme] = [
+      ...(usedWordsByTheme[category.theme] || []),
+      ...words.map(word => word.text)
+    ];
 
     loadingEl.textContent = "";
     return { theme: category.theme, words };
